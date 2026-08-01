@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model TrainingPlan {
+  id          String      @id @default(cuid())
+  name        String
+  dayLabel    String
+  description String?
+  order       Int         @default(0)
+  active      Boolean     @default(true)
+  exercises   Exercise[]
+  logs        WorkoutLog[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Exercise {
+  id        String       @id @default(cuid())
+  planId    String
+  plan      TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  name      String
+  sets      Int          @default(2)
+  reps      String
+  notes     String?
+  order     Int          @default(0)
+  restSec   Int          @default(60)
+  createdAt DateTime     @default(now())
+}
+
+model WorkoutLog {
+  id          String       @id @default(cuid())
+  planId      String
+  plan        TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  performedAt DateTime     @default(now())
+  durationMin Int?
+  notes       String?
+  items       ExerciseLog[]
+  createdAt   DateTime     @default(now())
+}
+
+model ExerciseLog {
+  id           String     @id @default(cuid())
+  workoutLogId String
+  workoutLog   WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  exerciseName String
+  completed    Boolean    @default(true)
+  setsDone     Int?
+  repsDone     String?
+  loadKg       Float?
+}
+
+model WeightEntry {
+  id        String   @id @default(cuid())
+  date      DateTime @default(now())
+  weightKg  Float
+  createdAt DateTime @default(now())
+}
+
+model BodyMeasurement {
+  id        String   @id @default(cuid())
+  date      DateTime @default(now())
+  waistCm   Float?
+  steps     Int?
+  note      String?
+  createdAt DateTime @default(now())
+}
