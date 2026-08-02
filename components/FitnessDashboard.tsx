@@ -117,7 +117,7 @@ export default function FitnessDashboard() {
   );
   const weeklyProgress = totalExercises ? Math.round((totalCompleted / totalExercises) * 100) : 0;
 
-  const latestWeight = weights[0]?.weight ?? 95;
+  const latestWeight = weights[0]?.weight ?? 97,5;
   const lostWeight = Math.max(0, 95 - latestWeight);
   const remainingWeight = Math.max(0, latestWeight - 80);
 
@@ -240,7 +240,7 @@ export default function FitnessDashboard() {
 
       <section className="card weight-card">
         <div className="section-heading">
-          <div><span className="eyebrow">Fortschritt</span><h2>Gewichtsprotokoll</h2><p>Startgewicht 95 kg · Zielgewicht 80 kg</p></div>
+          <div><span className="eyebrow">Fortschritt</span><h2>Gewichtsprotokoll</h2><p>Startgewicht 97,5 kg · Zielgewicht 80 kg</p></div>
         </div>
         <div className="weight-layout">
           <div>
