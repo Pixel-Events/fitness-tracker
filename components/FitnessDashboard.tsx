@@ -117,7 +117,7 @@ export default function FitnessDashboard() {
   );
   const weeklyProgress = totalExercises ? Math.round((totalCompleted / totalExercises) * 100) : 0;
 
-  const latestWeight = weights[0]?.weight ?? 97,5;
+  const latestWeight = weights[0]?.weight ?? 98;
   const lostWeight = Math.max(0, 95 - latestWeight);
   const remainingWeight = Math.max(0, latestWeight - 80);
 
