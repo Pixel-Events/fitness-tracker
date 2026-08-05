@@ -174,7 +174,9 @@ export default function AppShell() {
     location.reload();
   }
 
-  function beep(type: "short" | "finish" = "short") {
+  function beep(
+  type: "countdown" | "go" | "rest" | "finish" = "countdown"
+) {
   try {
     audio.current ??= new AudioContext();
 
@@ -187,7 +189,9 @@ export default function AppShell() {
     function playTone(
       frequency: number,
       startTime: number,
-      duration: number
+      duration: number,
+      oscillatorType: OscillatorType = "square",
+      volume = 0.5
     ) {
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -195,13 +199,19 @@ export default function AppShell() {
       oscillator.connect(gain);
       gain.connect(ctx.destination);
 
-      oscillator.type = "square";
-      oscillator.frequency.value = frequency;
+      oscillator.type = oscillatorType;
+      oscillator.frequency.setValueAtTime(
+        frequency,
+        startTime
+      );
 
-      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.setValueAtTime(
+        0.0001,
+        startTime
+      );
 
       gain.gain.exponentialRampToValueAtTime(
-        0.7,
+        volume,
         startTime + 0.01
       );
 
@@ -216,12 +226,88 @@ export default function AppShell() {
 
     const now = ctx.currentTime;
 
+    // 3 - 2
+    if (type === "countdown") {
+      playTone(
+        850,
+        now,
+        0.13,
+        "square",
+        0.45
+      );
+    }
+
+    // 1 / GO
+    if (type === "go") {
+      playTone(
+        1150,
+        now,
+        0.18,
+        "square",
+        0.55
+      );
+
+      playTone(
+        1450,
+        now + 0.2,
+        0.24,
+        "square",
+        0.55
+      );
+    }
+
+    // Pause beginnt
+    if (type === "rest") {
+      playTone(
+        520,
+        now,
+        0.22,
+        "triangle",
+        0.55
+      );
+
+      playTone(
+        420,
+        now + 0.25,
+        0.3,
+        "triangle",
+        0.55
+      );
+    }
+
+    // Komplett fertig
     if (type === "finish") {
-      playTone(880, now, 0.18);
-      playTone(988, now + 0.22, 0.18);
-      playTone(1175, now + 0.44, 0.3);
-    } else {
-      playTone(880, now, 0.2);
+      playTone(
+        900,
+        now,
+        0.16,
+        "square",
+        0.6
+      );
+
+      playTone(
+        1100,
+        now + 0.2,
+        0.16,
+        "square",
+        0.6
+      );
+
+      playTone(
+        1350,
+        now + 0.4,
+        0.16,
+        "square",
+        0.6
+      );
+
+      playTone(
+        1650,
+        now + 0.62,
+        0.4,
+        "square",
+        0.65
+      );
     }
   } catch (error) {
     console.error(
@@ -236,10 +322,25 @@ useEffect(() => {
 
   const interval = setInterval(() => {
     setTimer((value) => {
+      // Countdown: 3
+      if (value === 4) {
+        beep("countdown");
+      }
+
+      // Countdown: 2
+      if (value === 3) {
+        beep("countdown");
+      }
+
+      // Countdown: 1
+      if (value === 2) {
+        beep("go");
+      }
+
+      // Timer beendet
       if (value <= 1) {
         setTimerRun(false);
 
-        // Deutliches Signal, wenn der Pausentimer endet
         beep("finish");
 
         return 0;
@@ -249,7 +350,8 @@ useEffect(() => {
     });
   }, 1000);
 
-  return () => clearInterval(interval);
+  return () =>
+    clearInterval(interval);
 }, [timerRun]);
 
 useEffect(() => {
@@ -257,42 +359,64 @@ useEffect(() => {
 
   const interval = setInterval(() => {
     setRemain((value) => {
+      // Countdown-Töne bei 3 - 2 - 1
+      if (value === 4) {
+        beep("countdown");
+      }
+
+      if (value === 3) {
+        beep("countdown");
+      }
+
+      if (value === 2) {
+        beep("countdown");
+      }
+
       if (value > 1) {
         return value - 1;
       }
 
-      // Belastungsphase ist vorbei
+      // Belastung beendet -> Pause beginnt
       if (phase === "work") {
-        beep("short");
+        beep("rest");
 
         setPhase("rest");
 
         return rest;
       }
 
-      // Letzte Pause der letzten Runde ist vorbei
+      // Letzte Pause der letzten Runde beendet
       if (round >= rounds) {
         beep("finish");
 
         setIntervalRun(false);
+
         setPhase("work");
         setRound(1);
+        setRemain(work);
 
         return work;
       }
 
-      // Pause vorbei, nächste Belastungsrunde startet
-      beep("short");
+      // Pause beendet -> nächste Belastung startet
+      beep("go");
 
-      setRound((r) => r + 1);
+      setRound((current) => current + 1);
       setPhase("work");
 
       return work;
     });
   }, 1000);
 
-    return () => clearInterval(interval);
-  }, [intervalRun, phase, rest, work, round, rounds]);
+  return () => clearInterval(interval);
+}, [
+  intervalRun,
+  phase,
+  rest,
+  work,
+  round,
+  rounds,
+]);
 
   const plan =
     plans.find((p) => p.id === selected) || plans[0];
@@ -1117,89 +1241,172 @@ async function updateAllDefaultDescriptions() {
                 />
 
                 <section
-                  className={`tool-card interval ${phase}`}
-                >
-                  <span className="kicker">
-                    Intervalltimer
-                  </span>
+  className={`tool-card interval ${phase}`}
+>
+  <span className="kicker">
+    Intervalltimer
+  </span>
 
-                  <h3>
-                    {phase === "work"
-                      ? "Belastung"
-                      : "Erholung"}{" "}
-                    · Runde {round}/{rounds}
-                  </h3>
+  <h3>
+    {phase === "work"
+      ? "Belastung"
+      : "Erholung"}{" "}
+    · Runde {round}/{rounds}
+  </h3>
 
-                  <div className="big-timer">
-                    {fmt(remain)}
-                  </div>
+  <div
+    className={`big-timer ${
+      intervalRun && remain <= 3
+        ? "timer-countdown"
+        : ""
+    }`}
+  >
+    {fmt(remain)}
+  </div>
 
-                  <div className="timer-inputs">
-                    <label>
-                      Arbeit
-                      <input
-                        type="number"
-                        value={work}
-                        onChange={(e) =>
-                          setWork(
-                            +e.target.value
-                          )
-                        }
-                      />
-                    </label>
+  {intervalRun &&
+    remain <= 3 &&
+    remain > 0 && (
+      <div className="timer-countdown-text">
+        {remain}
+      </div>
+    )}
 
-                    <label>
-                      Pause
-                      <input
-                        type="number"
-                        value={rest}
-                        onChange={(e) =>
-                          setRest(
-                            +e.target.value
-                          )
-                        }
-                      />
-                    </label>
+  <div className="timer-inputs">
+    <label>
+      Arbeit
 
-                    <label>
-                      Runden
-                      <input
-                        type="number"
-                        value={rounds}
-                        onChange={(e) =>
-                          setRounds(
-                            +e.target.value
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
+      <input
+        type="number"
+        min="1"
+        value={work}
+        disabled={intervalRun}
+        onChange={(e) => {
+          const value = Math.max(
+            1,
+            Number(e.target.value)
+          );
 
-                  <button
-                    className="btn primary wide"
-                    onClick={() => {
-                      if (intervalRun) {
-                        setIntervalRun(false);
-                      } else {
-                        setPhase("work");
-                        setRound(1);
-                        setRemain(work);
-                        setIntervalRun(true);
-                      }
-                    }}
-                  >
-                    {intervalRun ? (
-                      <Pause />
-                    ) : (
-                      <Play />
-                    )}
+          setWork(value);
 
-                    {intervalRun
-                      ? "Pause"
-                      : "Start"}
-                  </button>
-                </section>
-              </div>
+          if (!intervalRun && phase === "work") {
+            setRemain(value);
+          }
+        }}
+      />
+    </label>
+
+    <label>
+      Pause
+
+      <input
+        type="number"
+        min="1"
+        value={rest}
+        disabled={intervalRun}
+        onChange={(e) =>
+          setRest(
+            Math.max(
+              1,
+              Number(e.target.value)
+            )
+          )
+        }
+      />
+    </label>
+
+    <label>
+      Runden
+
+      <input
+        type="number"
+        min="1"
+        value={rounds}
+        disabled={intervalRun}
+        onChange={(e) =>
+          setRounds(
+            Math.max(
+              1,
+              Number(e.target.value)
+            )
+          )
+        }
+      />
+    </label>
+  </div>
+
+  <div className="timer-actions">
+    <button
+      type="button"
+      className="btn primary wide"
+      onClick={() => {
+        if (intervalRun) {
+          setIntervalRun(false);
+          return;
+        }
+
+        try {
+          audio.current ??=
+            new AudioContext();
+
+          if (
+            audio.current.state ===
+            "suspended"
+          ) {
+            audio.current.resume();
+          }
+        } catch {}
+
+        setPhase("work");
+        setRound(1);
+        setRemain(work);
+
+        beep("go");
+
+        setIntervalRun(true);
+      }}
+    >
+      {intervalRun ? (
+        <>
+          <Pause size={19} />
+          Pause
+        </>
+      ) : (
+        <>
+          <Play size={19} />
+          Start
+        </>
+      )}
+    </button>
+
+    <button
+      type="button"
+      className="square"
+      onClick={() => {
+        setIntervalRun(false);
+        setPhase("work");
+        setRound(1);
+        setRemain(work);
+      }}
+      aria-label="Intervalltimer zurücksetzen"
+      title="Intervalltimer zurücksetzen"
+    >
+      <TimerReset size={20} />
+    </button>
+  </div>
+
+  <small
+    style={{
+      display: "block",
+      marginTop: "12px",
+      textAlign: "center",
+      opacity: 0.65,
+    }}
+  >
+    Akustischer Countdown bei 3 · 2 · 1
+  </small>
+</section>
+           </div>
             </section>
           </>
         )}
@@ -1837,24 +2044,39 @@ function TimerCard({
     try {
       const AudioContextClass =
         window.AudioContext ||
-        (window as any).webkitAudioContext;
+        (window as any)
+          .webkitAudioContext;
 
-      const ctx = new AudioContextClass();
+      const ctx =
+        new AudioContextClass();
 
-      if (ctx.state === "suspended") {
+      if (
+        ctx.state === "suspended"
+      ) {
         ctx.resume();
       }
 
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const oscillator =
+        ctx.createOscillator();
+
+      const gain =
+        ctx.createGain();
 
       oscillator.connect(gain);
       gain.connect(ctx.destination);
 
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      // praktisch lautloser Ton,
+      // damit mobile Browser Audio freigeben
+      gain.gain.setValueAtTime(
+        0.0001,
+        ctx.currentTime
+      );
 
       oscillator.start();
-      oscillator.stop(ctx.currentTime + 0.01);
+
+      oscillator.stop(
+        ctx.currentTime + 0.02
+      );
     } catch (error) {
       console.error(
         "Audio konnte nicht aktiviert werden:",
@@ -1865,10 +2087,18 @@ function TimerCard({
 
   function handleStartPause() {
     if (!run) {
+      // Besonders für Safari / iPhone wichtig
       unlockAudio();
     }
 
     setRun(!run);
+  }
+
+  function selectTime(
+    seconds: number
+  ) {
+    setRun(false);
+    setTimer(seconds);
   }
 
   return (
@@ -1877,22 +2107,55 @@ function TimerCard({
         Pausentimer
       </span>
 
-      <div className="big-timer">
+      <h3>
+        Satzpause
+      </h3>
+
+      <div
+        className={`big-timer ${
+          timer <= 3 && run
+            ? "timer-countdown"
+            : ""
+        }`}
+      >
         {fmt(timer)}
       </div>
 
+      {run && timer <= 3 && timer > 0 && (
+        <div className="timer-countdown-text">
+          {timer}
+        </div>
+      )}
+
+      {timer === 0 && (
+        <div className="timer-finished">
+          Weiter geht&apos;s!
+        </div>
+      )}
+
       <div className="preset-row">
-        {[45, 60, 90, 120].map(
+        {[30, 45, 60, 90, 120].map(
           (seconds) => (
             <button
               key={seconds}
               type="button"
-              onClick={() => {
-                setRun(false);
-                setTimer(seconds);
-              }}
+              className={
+                timer === seconds &&
+                !run
+                  ? "active"
+                  : ""
+              }
+              onClick={() =>
+                selectTime(seconds)
+              }
             >
-              {seconds}s
+              {seconds < 60
+                ? `${seconds}s`
+                : seconds === 60
+                ? "1 Min"
+                : seconds === 90
+                ? "1:30"
+                : "2 Min"}
             </button>
           )
         )}
@@ -1903,14 +2166,24 @@ function TimerCard({
           type="button"
           className="btn primary"
           onClick={handleStartPause}
+          disabled={
+            timer === 0 && run
+          }
         >
           {run ? (
-            <Pause size={18} />
+            <>
+              <Pause size={19} />
+              Pause
+            </>
           ) : (
-            <Play size={18} />
-          )}
+            <>
+              <Play size={19} />
 
-          {run ? "Pause" : "Start"}
+              {timer === 0
+                ? "Fertig"
+                : "Start"}
+            </>
+          )}
         </button>
 
         <button
@@ -1921,10 +2194,23 @@ function TimerCard({
             setTimer(60);
           }}
           aria-label="Timer zurücksetzen"
+          title="Timer zurücksetzen"
         >
-          <TimerReset size={19} />
+          <TimerReset size={20} />
         </button>
       </div>
+
+      <small
+        style={{
+          display: "block",
+          marginTop: "12px",
+          textAlign: "center",
+          opacity: 0.65,
+        }}
+      >
+        Akustischer Countdown bei
+        3 · 2 · 1
+      </small>
     </section>
   );
 }
