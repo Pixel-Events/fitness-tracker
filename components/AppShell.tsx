@@ -1512,22 +1512,46 @@ Leichtere Variante:`,
         {view === "progress" && (
           <>
             <header className="top">
-              <div>
-                <span className="kicker">
-                  Messbar besser
-                </span>
+  <div>
+    <span className="kicker">
+      Individuell anpassbar
+    </span>
 
-                <h1>
-                  Fortschritt
-                </h1>
+    <h1>Trainingspläne</h1>
 
-                <p>
-                  Gewicht, Bauchumfang und
-                  Schritte zentral
-                  protokollieren.
-                </p>
-              </div>
-            </header>
+    <p>
+      Übungen, Sätze, Wiederholungen, Pausen und
+      Beschreibungen jederzeit verändern.
+    </p>
+  </div>
+
+  <div className="plan-header-actions">
+    <button
+      type="button"
+      className="btn soft"
+      onClick={updateAllDefaultDescriptions}
+    >
+      <Info size={18} />
+      Beschreibungen aktualisieren
+    </button>
+
+    <button
+      className="btn primary"
+      onClick={() =>
+        setEdit({
+          id: "",
+          name: "Neues Training",
+          dayLabel: "Flexibel",
+          description: "",
+          exercises: [],
+        })
+      }
+    >
+      <Plus />
+      Neuer Plan
+    </button>
+  </div>
+</header>
 
             <section className="progress-grid">
               <article className="form-card">
