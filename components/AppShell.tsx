@@ -174,71 +174,122 @@ export default function AppShell() {
     location.reload();
   }
 
-  function beep() {
-    try {
-      audio.current ??= new AudioContext();
+  function beep(type: "short" | "finish" = "short") {
+  try {
+    audio.current ??= new AudioContext();
 
-      const oscillator = audio.current.createOscillator();
-      const gain = audio.current.createGain();
+    const ctx = audio.current;
+
+    if (ctx.state === "suspended") {
+      ctx.resume();
+    }
+
+    function playTone(
+      frequency: number,
+      startTime: number,
+      duration: number
+    ) {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
 
       oscillator.connect(gain);
-      gain.connect(audio.current.destination);
+      gain.connect(ctx.destination);
 
-      oscillator.frequency.value = 880;
-      gain.gain.value = 0.06;
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
 
-      oscillator.start();
-      oscillator.stop(audio.current.currentTime + 0.15);
-    } catch {}
+      gain.gain.setValueAtTime(0.0001, startTime);
+
+      gain.gain.exponentialRampToValueAtTime(
+        0.12,
+        startTime + 0.01
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        startTime + duration
+      );
+
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration);
+    }
+
+    const now = ctx.currentTime;
+
+    if (type === "finish") {
+      playTone(880, now, 0.18);
+      playTone(988, now + 0.22, 0.18);
+      playTone(1175, now + 0.44, 0.3);
+    } else {
+      playTone(880, now, 0.2);
+    }
+  } catch (error) {
+    console.error(
+      "Audio konnte nicht abgespielt werden:",
+      error
+    );
   }
+}
 
-  useEffect(() => {
-    if (!timerRun) return;
+useEffect(() => {
+  if (!timerRun) return;
 
-    const interval = setInterval(() => {
-      setTimer((value) => {
-        if (value <= 1) {
-          setTimerRun(false);
-          beep();
-          return 0;
-        }
+  const interval = setInterval(() => {
+    setTimer((value) => {
+      if (value <= 1) {
+        setTimerRun(false);
 
+        // Deutliches Signal, wenn der Pausentimer endet
+        beep("finish");
+
+        return 0;
+      }
+
+      return value - 1;
+    });
+  }, 1000);
+
+  return () => clearInterval(interval);
+}, [timerRun]);
+
+useEffect(() => {
+  if (!intervalRun) return;
+
+  const interval = setInterval(() => {
+    setRemain((value) => {
+      if (value > 1) {
         return value - 1;
-      });
-    }, 1000);
+      }
 
-    return () => clearInterval(interval);
-  }, [timerRun]);
+      // Belastungsphase ist vorbei
+      if (phase === "work") {
+        beep("short");
 
-  useEffect(() => {
-    if (!intervalRun) return;
+        setPhase("rest");
 
-    const interval = setInterval(() => {
-      setRemain((value) => {
-        if (value > 1) {
-          return value - 1;
-        }
+        return rest;
+      }
 
-        beep();
+      // Letzte Pause der letzten Runde ist vorbei
+      if (round >= rounds) {
+        beep("finish");
 
-        if (phase === "work") {
-          setPhase("rest");
-          return rest;
-        }
-
-        if (round >= rounds) {
-          setIntervalRun(false);
-          setPhase("work");
-          setRound(1);
-          return work;
-        }
-
-        setRound((r) => r + 1);
+        setIntervalRun(false);
         setPhase("work");
+        setRound(1);
 
         return work;
-      });
-    }, 1000);
+      }
+
+      // Pause vorbei, nächste Belastungsrunde startet
+      beep("short");
+
+      setRound((r) => r + 1);
+      setPhase("work");
+
+      return work;
+    });
+  }, 1000);
 
     return () => clearInterval(interval);
   }, [intervalRun, phase, rest, work, round, rounds]);
@@ -1782,6 +1833,44 @@ function TimerCard({
   run: boolean;
   setRun: (b: boolean) => void;
 }) {
+  function unlockAudio() {
+    try {
+      const AudioContextClass =
+        window.AudioContext ||
+        (window as any).webkitAudioContext;
+
+      const ctx = new AudioContextClass();
+
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + 0.01);
+    } catch (error) {
+      console.error(
+        "Audio konnte nicht aktiviert werden:",
+        error
+      );
+    }
+  }
+
+  function handleStartPause() {
+    if (!run) {
+      unlockAudio();
+    }
+
+    setRun(!run);
+  }
+
   return (
     <section className="tool-card">
       <span className="kicker">
@@ -1794,15 +1883,16 @@ function TimerCard({
 
       <div className="preset-row">
         {[45, 60, 90, 120].map(
-          (n) => (
+          (seconds) => (
             <button
-              key={n}
+              key={seconds}
+              type="button"
               onClick={() => {
                 setRun(false);
-                setTimer(n);
+                setTimer(seconds);
               }}
             >
-              {n}s
+              {seconds}s
             </button>
           )
         )}
@@ -1810,28 +1900,29 @@ function TimerCard({
 
       <div className="timer-actions">
         <button
+          type="button"
           className="btn primary"
-          onClick={() =>
-            setRun(!run)
-          }
+          onClick={handleStartPause}
         >
           {run ? (
-            <Pause />
+            <Pause size={18} />
           ) : (
-            <Play />
+            <Play size={18} />
           )}
 
           {run ? "Pause" : "Start"}
         </button>
 
         <button
+          type="button"
           className="square"
           onClick={() => {
             setRun(false);
             setTimer(60);
           }}
+          aria-label="Timer zurücksetzen"
         >
-          <TimerReset />
+          <TimerReset size={19} />
         </button>
       </div>
     </section>
