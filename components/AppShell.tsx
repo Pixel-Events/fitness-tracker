@@ -23,6 +23,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { defaultPlans } from "@/lib/defaultPlans";
+
 
 type Exercise = {
   id?: string;
@@ -293,6 +295,41 @@ export default function AppShell() {
 
     setView("home");
   }
+
+    function applyDefaultDescriptions() {
+    if (!edit) return;
+
+    const defaultPlan = defaultPlans.find(
+        (plan) => plan.name === edit.name
+    );
+
+    if (!defaultPlan) {
+        alert(
+        "Für diesen Trainingsplan wurde kein passender Standardplan gefunden."
+        );
+        return;
+    }
+
+    const updatedExercises = edit.exercises.map((exercise) => {
+        const defaultExercise = defaultPlan.exercises.find(
+        (item) => item[0] === exercise.name
+        );
+
+        if (!defaultExercise) {
+        return exercise;
+        }
+
+        return {
+        ...exercise,
+        notes: defaultExercise[3],
+        };
+    });
+
+    setEdit({
+        ...edit,
+        exercises: updatedExercises,
+    });
+    }
 
   async function savePlan() {
     if (!edit) return;
