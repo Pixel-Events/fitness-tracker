@@ -331,6 +331,80 @@ export default function AppShell() {
     });
     }
 
+async function updateAllDefaultDescriptions() {
+  const confirmed = confirm(
+    "Alle Übungsbeschreibungen mit den Standardtexten aus defaultPlans.ts aktualisieren?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    let updatedPlans = 0;
+    let updatedExercises = 0;
+
+    for (const currentPlan of plans) {
+      const defaultPlan = defaultPlans.find(
+        (p) => p.name === currentPlan.name
+      );
+
+      if (!defaultPlan) {
+        continue;
+      }
+
+      const exercises = currentPlan.exercises.map((exercise) => {
+        const defaultExercise = defaultPlan.exercises.find(
+          (item) => item[0] === exercise.name
+        );
+
+        if (!defaultExercise) {
+          return exercise;
+        }
+
+        updatedExercises++;
+
+        return {
+          ...exercise,
+          notes: defaultExercise[3],
+        };
+      });
+
+      const response = await fetch(
+        `/api/plans/${currentPlan.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ...currentPlan,
+            exercises,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Plan "${currentPlan.name}" konnte nicht aktualisiert werden.`
+        );
+      }
+
+      updatedPlans++;
+    }
+
+    await loadAll();
+
+    alert(
+      `${updatedPlans} Trainingspläne und ${updatedExercises} Übungen wurden aktualisiert.`
+    );
+  } catch (error) {
+    console.error(error);
+
+    alert(
+      "Beim Aktualisieren der Übungsbeschreibungen ist ein Fehler aufgetreten."
+    );
+  }
+}
+
   async function savePlan() {
     if (!edit) return;
 
@@ -1412,6 +1486,15 @@ Leichtere Variante:`,
                     <Plus />
                     Übung hinzufügen
                   </button>
+
+                  <button
+                        type="button"
+                        className="btn soft wide"
+                        onClick={applyDefaultDescriptions}
+                        >
+                        <Info size={18} />
+                        Standardbeschreibungen übernehmen
+                        </button>
 
                   <button
                     className="btn primary wide save-plan"
