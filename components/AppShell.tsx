@@ -195,13 +195,13 @@ export default function AppShell() {
       oscillator.connect(gain);
       gain.connect(ctx.destination);
 
-      oscillator.type = "sine";
+      oscillator.type = "square";
       oscillator.frequency.value = frequency;
 
       gain.gain.setValueAtTime(0.0001, startTime);
 
       gain.gain.exponentialRampToValueAtTime(
-        0.12,
+        0.7,
         startTime + 0.01
       );
 
